@@ -281,8 +281,16 @@ summary:focus-visible,
   font-size: 12px;
 }
 
-.build-name-wrap {
-  width: 170px;
+.build-profile-controls {
+  width: min(300px, 42%);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  flex: 0 1 300px;
+}
+
+.build-profile-controls .build-name-wrap {
+  width: 100%;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -303,6 +311,55 @@ summary:focus-visible,
   font-size: 11px;
   font-weight: 500;
   letter-spacing: 0;
+}
+
+.profile-actions {
+  display: flex;
+  gap: 4px;
+}
+
+.profile-actions select {
+  min-width: 0;
+  height: 29px;
+  flex: 1;
+  padding: 0 7px;
+  border: 1px solid #e1e6df;
+  border-radius: 7px;
+  background: #fff;
+  color: #536157;
+  font-size: 10px;
+}
+
+.profile-button {
+  min-width: 43px;
+  height: 29px;
+  padding: 0 8px;
+  border: 1px solid #dfe6dc;
+  border-radius: 7px;
+  background: #f7f9f5;
+  color: #536157;
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.profile-button:hover:not(:disabled) {
+  border-color: #b6c8b7;
+  background: #edf5eb;
+  color: #354d3e;
+}
+
+.profile-button:disabled,
+.profile-actions select:disabled {
+  cursor: not-allowed;
+  opacity: 0.56;
+}
+
+.profile-error {
+  margin: 0;
+  color: #a33e36;
+  font-size: 10px;
+  line-height: 1.4;
 }
 
 .diagram-card {
@@ -1001,8 +1058,12 @@ summary:focus-visible,
   }
 
   .build-name-wrap {
-    width: min(100%, 260px);
     display: none;
+  }
+
+  .build-profile-controls {
+    width: min(100%, 300px);
+    flex-basis: auto;
   }
 
   .diagram-topline {
@@ -1462,9 +1523,12 @@ body {
   }
 
   .build-name-wrap {
-    width: 120px;
     display: flex;
     font-size: 7px;
+  }
+
+  .build-profile-controls .build-name-wrap {
+    width: 100%;
   }
 
   .build-name-wrap input {
@@ -1515,5 +1579,19 @@ body {
   .editor-scroll {
     display: block;
     padding: 0 12px 12px;
+  }
+}
+
+@media (max-width: 420px) {
+  .page-intro {
+    min-height: 0;
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 9px;
+    padding: 12px 0;
+  }
+
+  .build-profile-controls {
+    width: 100%;
   }
 }

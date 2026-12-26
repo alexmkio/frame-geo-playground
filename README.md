@@ -12,6 +12,13 @@ press Enter) to edit it; Enter or leaving the field applies the edit, and Escape
 cancels it. Fit-related values stay read-only while Fit is locked, while frame
 and component geometry remains editable.
 
+Use the build name as a profile name and choose **Save** to store the current
+geometry and fit in this browser's local storage. Select a saved profile to load
+it; saving with a new name creates another profile, while a name already in use
+updates that profile. Deleting a profile removes only its saved copy and leaves
+the current working setup unchanged. Profiles are local to this browser and are
+not synced.
+
 ## Getting Started
 
 First, run the development server:

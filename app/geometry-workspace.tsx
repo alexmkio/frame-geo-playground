@@ -5,9 +5,18 @@ import {
   type ChangeEvent,
   type ReactNode,
   useEffect,
+  useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from "react";
+import {
+  getBikeProfilesSnapshot,
+  getServerBikeProfilesSnapshot,
+  parseBikeProfiles,
+  persistBikeProfiles,
+  subscribeToBikeProfiles,
+} from "./bike-profiles";
 import {
   DEFAULT_SETUP,
   deriveGeometry,
@@ -1439,6 +1448,16 @@ function updateGeometryParameter(
 
 export default function GeometryWorkspace() {
   const [setup, setSetup] = useState<BikeSetup>(DEFAULT_SETUP);
+  const profileSnapshot = useSyncExternalStore(
+    subscribeToBikeProfiles,
+    getBikeProfilesSnapshot,
+    getServerBikeProfilesSnapshot,
+  );
+  const profileStore = useMemo(
+    () => parseBikeProfiles(profileSnapshot),
+    [profileSnapshot],
+  );
+  const [selectedProfileId, setSelectedProfileId] = useState("");
   const [fitLocked, setFitLocked] = useState(true);
   const [visible, setVisible] =
     useState<Record<Category, boolean>>(CATEGORY_DEFAULTS);
@@ -1447,6 +1466,9 @@ export default function GeometryWorkspace() {
   const [message, setMessage] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
   const fileInput = useRef<HTMLInputElement>(null);
+  const selectedProfile = profileStore.profiles.find(
+    (profile) => profile.id === selectedProfileId,
+  );
   const geometry = deriveGeometry(setup);
   const measurements = buildMeasurementItems(setup, geometry);
 
@@ -1527,6 +1549,7 @@ export default function GeometryWorkspace() {
     try {
       const importedSetup = parseBikeGeometryImport(await file.text());
       setSetup(importedSetup);
+      setSelectedProfileId("");
       setFitLocked(true);
       setErrorMessage("");
       setMessage(`Imported “${importedSetup.name}”. Fit points are locked.`);
@@ -1543,11 +1566,110 @@ export default function GeometryWorkspace() {
 
   function resetWorkspace() {
     setSetup({ ...DEFAULT_SETUP, fit: { ...DEFAULT_SETUP.fit } });
+    setSelectedProfileId("");
     setFitLocked(true);
     setVisible(CATEGORY_DEFAULTS);
     setActiveMeasurement(null);
     setErrorMessage("");
     setMessage("Loaded the 700c road starting geometry.");
+  }
+
+  function loadProfile(profileId: string) {
+    setSelectedProfileId(profileId);
+    setErrorMessage("");
+    if (!profileId) return;
+
+    const profile = profileStore.profiles.find(
+      (savedProfile) => savedProfile.id === profileId,
+    );
+    if (!profile) {
+      setSelectedProfileId("");
+      setErrorMessage("That saved bike profile is no longer available.");
+      return;
+    }
+
+    setSetup({
+      ...profile.setup,
+      fit: { ...profile.setup.fit },
+    });
+    setFitLocked(true);
+    setMessage(`Loaded "${profile.setup.name}". Fit points are locked.`);
+  }
+
+  function saveProfile() {
+    const name = setup.name.trim();
+    if (!name) {
+      setErrorMessage("Enter a build name before saving a profile.");
+      return;
+    }
+    if (profileStore.error) {
+      setErrorMessage(profileStore.error);
+      return;
+    }
+
+    const matchingName = profileStore.profiles.find(
+      (profile) =>
+        profile.setup.name.trim().toLowerCase() === name.toLowerCase(),
+    );
+    const existingProfile = matchingName;
+    const nextProfile = {
+      id: existingProfile?.id ?? crypto.randomUUID(),
+      setup: { ...setup, name, fit: { ...setup.fit } },
+      updatedAt: Date.now(),
+    };
+    const nextProfiles = existingProfile
+      ? profileStore.profiles.map((profile) =>
+          profile.id === existingProfile.id ? nextProfile : profile,
+        )
+      : [...profileStore.profiles, nextProfile];
+
+    try {
+      persistBikeProfiles(nextProfiles);
+      setSetup(nextProfile.setup);
+      setSelectedProfileId(nextProfile.id);
+      setErrorMessage("");
+      setMessage(
+        existingProfile
+          ? `Updated profile "${name}".`
+          : `Saved profile "${name}".`,
+      );
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error
+          ? error.message
+          : "Could not save this bike profile.",
+      );
+    }
+  }
+
+  function deleteProfile() {
+    if (!selectedProfile || profileStore.error) return;
+    if (
+      !window.confirm(
+        `Delete "${selectedProfile.setup.name}"? Your current setup will be kept.`,
+      )
+    ) {
+      return;
+    }
+
+    try {
+      persistBikeProfiles(
+        profileStore.profiles.filter(
+          (profile) => profile.id !== selectedProfile.id,
+        ),
+      );
+      setSelectedProfileId("");
+      setErrorMessage("");
+      setMessage(
+        `Deleted "${selectedProfile.setup.name}". Your current setup was kept.`,
+      );
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error
+          ? error.message
+          : "Could not delete this bike profile.",
+      );
+    }
   }
 
   function fitPointChange(key: keyof BikeSetup["fit"], value: number) {
@@ -1630,20 +1752,76 @@ export default function GeometryWorkspace() {
                 Keep your fit. Explore everything around it.
               </p>
             </div>
-            <label className="build-name-wrap">
-              <span>BUILD NAME</span>
-              <input
-                aria-label="Build name"
-                maxLength={60}
-                value={setup.name}
-                onChange={(event) =>
-                  setSetup((current) => ({
-                    ...current,
-                    name: event.currentTarget.value,
-                  }))
-                }
-              />
-            </label>
+            <div className="build-profile-controls">
+              <label className="build-name-wrap">
+                <span>BUILD NAME</span>
+                <input
+                  aria-label="Build name"
+                  maxLength={60}
+                  value={setup.name}
+                  onChange={(event) => {
+                    const name = event.currentTarget.value;
+                    setSetup((current) => ({
+                      ...current,
+                      name,
+                    }));
+                    if (
+                      selectedProfile &&
+                      selectedProfile.setup.name.trim().toLowerCase() !==
+                        name.trim().toLowerCase()
+                    ) {
+                      setSelectedProfileId("");
+                    }
+                  }}
+                />
+              </label>
+              <div className="profile-actions">
+                <select
+                  aria-label="Load saved profile"
+                  value={selectedProfile?.id ?? ""}
+                  disabled={
+                    Boolean(profileStore.error) ||
+                    profileStore.profiles.length === 0
+                  }
+                  onChange={(event) => loadProfile(event.currentTarget.value)}
+                >
+                  <option value="">
+                    {profileStore.profiles.length > 0
+                      ? "Load saved profile…"
+                      : "No saved profiles"}
+                  </option>
+                  {profileStore.profiles.map((profile) => (
+                    <option key={profile.id} value={profile.id}>
+                      {profile.setup.name}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  className="profile-button"
+                  type="button"
+                  aria-label="Save profile"
+                  title="Save under this name; an existing profile with the same name is updated."
+                  disabled={Boolean(profileStore.error)}
+                  onClick={saveProfile}
+                >
+                  Save
+                </button>
+                <button
+                  className="profile-button"
+                  type="button"
+                  aria-label="Delete saved profile"
+                  disabled={!selectedProfile || Boolean(profileStore.error)}
+                  onClick={deleteProfile}
+                >
+                  Delete
+                </button>
+              </div>
+              {profileStore.error && (
+                <p className="profile-error" role="alert">
+                  {profileStore.error}
+                </p>
+              )}
+            </div>
           </section>
 
           <section className="diagram-card" aria-label="Bike geometry canvas">
