@@ -1,4 +1,16 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Frame / Geo Studio
+
+A 700c drop-bar geometry playground for exploring frame and component dimensions
+around fixed rider contact points. The canvas includes switchable measurement
+overlays for BikeGeoCalc Measure, Frame Geometry, Components, Bike Fit, Quick
+Fit, and Extra values, inline editing on the drawing, a matching values table,
+and BikeGeoCalc-compatible JSON import/export. Millimeter values display and
+edit as whole numbers; angles use tenths of a degree.
+
+Hover or focus a diagram value to identify it. Click a value (or focus it and
+press Enter) to edit it; Enter or leaving the field applies the edit, and Escape
+cancels it. Fit-related values stay read-only while Fit is locked, while frame
+and component geometry remains editable.
 
 ## Getting Started
 
